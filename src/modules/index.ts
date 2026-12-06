@@ -4,6 +4,7 @@ import { generalSettingsModule } from "./general-settings";
 import { raycastLayoutModule } from "./appearance";
 import { steamModule } from "./steam";
 import { utilitiesModule } from "./utilities";
+import { windowsUtilitiesModule } from "./windows-utilities";
 
 /**
  * Registers all built-in frontend modules.
@@ -11,6 +12,7 @@ import { utilitiesModule } from "./utilities";
 export function registerAllModules(): void {
   moduleRegistry.register(generalSettingsModule);
   moduleRegistry.register(utilitiesModule);
+  moduleRegistry.register(windowsUtilitiesModule);
   moduleRegistry.register(appsModule);
   moduleRegistry.register(steamModule);
   moduleRegistry.register(raycastLayoutModule);

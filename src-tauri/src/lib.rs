@@ -92,6 +92,10 @@ pub fn run() {
             modules::steam::steam_open_store,
             modules::steam::steam_open_folder,
             modules::steam::steam_refresh,
+            modules::windows_utils::winutils_run_action,
+            modules::windows_utils::winutils_get_local_ip,
+            modules::windows_utils::winutils_list_processes,
+            modules::windows_utils::winutils_kill_process,
         ])
         .build(tauri::generate_context!())
         .expect("Failed to build Keyline core application");

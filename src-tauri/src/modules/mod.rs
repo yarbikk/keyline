@@ -1,5 +1,6 @@
 pub mod apps;
 pub mod steam;
+pub mod windows_utils;
 
 use crate::core::registry::ModuleRegistry;
 
@@ -7,4 +8,5 @@ use crate::core::registry::ModuleRegistry;
 pub fn register_all(registry: &mut ModuleRegistry) {
     registry.register(Box::new(apps::AppsModule));
     registry.register(Box::new(steam::SteamModule));
+    registry.register(Box::new(windows_utils::WindowsUtilsModule));
 }
