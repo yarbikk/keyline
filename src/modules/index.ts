@@ -1,0 +1,17 @@
+import { moduleRegistry } from "../core/registry/moduleRegistry";
+import { appsModule } from "./apps";
+import { generalSettingsModule } from "./general-settings";
+import { raycastLayoutModule } from "./appearance";
+import { steamModule } from "./steam";
+import { utilitiesModule } from "./utilities";
+
+/**
+ * Registers all built-in frontend modules.
+ */
+export function registerAllModules(): void {
+  moduleRegistry.register(generalSettingsModule);
+  moduleRegistry.register(utilitiesModule);
+  moduleRegistry.register(appsModule);
+  moduleRegistry.register(steamModule);
+  moduleRegistry.register(raycastLayoutModule);
+}
