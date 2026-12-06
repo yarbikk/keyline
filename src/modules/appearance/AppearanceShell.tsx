@@ -166,6 +166,12 @@ interface RaycastShellProps {
   onSettingsIdConsumed?: () => void;
   modulesShortcut?: string;
   actionsShortcut?: string;
+  animateIn?: boolean;
+  pendingConfirm?: {
+    message: string;
+    onConfirm: () => void;
+    onCancel: () => void;
+  } | null;
 }
 
 export function RaycastShell({
@@ -194,6 +200,8 @@ export function RaycastShell({
   onSettingsIdConsumed,
   modulesShortcut = "Ctrl+M",
   actionsShortcut = "Ctrl+K",
+  animateIn = false,
+  pendingConfirm = null,
 }: RaycastShellProps) {
   const theme = useRaycastTheme();
   const [customizeOpen, setCustomizeOpen] = useState(false);
@@ -380,7 +388,9 @@ export function RaycastShell({
           "--raycast-muted": theme.textMuted,
         } as CSSProperties
       }
-      className="relative w-screen h-screen flex flex-col shadow-[0px_4px_14px_0px_rgba(0,0,0,0.3),0px_24px_56px_0px_rgba(0,0,0,0.55)] overflow-hidden"
+      className={`relative w-screen h-screen flex flex-col shadow-[0px_4px_14px_0px_rgba(0,0,0,0.3),0px_24px_56px_0px_rgba(0,0,0,0.55)] overflow-hidden ${
+        animateIn ? "keyline-animate-in" : ""
+      }`}
     >
       <header
         style={{ height: `${theme.headerHeight}px` }}
@@ -750,6 +760,30 @@ export function RaycastShell({
             </div>
           </>
         )}
+
+      {pendingConfirm && (
+        <div className="mx-3 mb-2 px-3 py-2 rounded-lg bg-amber-500/15 border border-amber-400/35 flex items-center justify-between gap-3 shrink-0">
+          <span className="text-[12px] font-medium text-amber-200 truncate">
+            {pendingConfirm.message} — Press Enter again to confirm
+          </span>
+          <div className="flex items-center gap-1.5 shrink-0">
+            <button
+              type="button"
+              onClick={pendingConfirm.onCancel}
+              className="px-2 py-0.5 rounded bg-white/[0.08] hover:bg-white/[0.15] text-[11px] text-white/75"
+            >
+              Esc
+            </button>
+            <button
+              type="button"
+              onClick={pendingConfirm.onConfirm}
+              className="px-2 py-0.5 rounded bg-rose-500/35 hover:bg-rose-500/50 border border-rose-400/40 text-[11px] font-medium text-rose-100"
+            >
+              Confirm ↵
+            </button>
+          </div>
+        </div>
+      )}
 
       {theme.showFooter && (
         <>

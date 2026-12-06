@@ -93,6 +93,32 @@ class FavoritesStore {
     this.notify();
   }
 
+  moveUp(id: string): boolean {
+    const idx = this.current.findIndex((item) => item.id === id);
+    if (idx <= 0) {
+      return false;
+    }
+    const next = [...this.current];
+    [next[idx - 1], next[idx]] = [next[idx], next[idx - 1]];
+    this.current = next;
+    saveFavorites(this.current);
+    this.notify();
+    return true;
+  }
+
+  moveDown(id: string): boolean {
+    const idx = this.current.findIndex((item) => item.id === id);
+    if (idx < 0 || idx >= this.current.length - 1) {
+      return false;
+    }
+    const next = [...this.current];
+    [next[idx], next[idx + 1]] = [next[idx + 1], next[idx]];
+    this.current = next;
+    saveFavorites(this.current);
+    this.notify();
+    return true;
+  }
+
   clear(): void {
     if (this.current.length === 0) {
       return;

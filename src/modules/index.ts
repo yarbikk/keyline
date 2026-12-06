@@ -4,6 +4,7 @@ import { generalSettingsModule } from "./general-settings";
 import { raycastLayoutModule } from "./appearance";
 import { steamModule } from "./steam";
 import { utilitiesModule } from "./utilities";
+import { webSearchModule } from "./web-search";
 import { windowsUtilitiesModule } from "./windows-utilities";
 
 /**
@@ -11,6 +12,7 @@ import { windowsUtilitiesModule } from "./windows-utilities";
  */
 export function registerAllModules(): void {
   moduleRegistry.register(generalSettingsModule);
+  moduleRegistry.register(webSearchModule);
   moduleRegistry.register(utilitiesModule);
   moduleRegistry.register(windowsUtilitiesModule);
   moduleRegistry.register(appsModule);

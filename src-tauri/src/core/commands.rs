@@ -95,47 +95,72 @@ pub fn core_reload_config(
     Ok(loaded)
 }
 
+#[cfg(windows)]
+fn shell_open_target(target: &std::ffi::OsStr) -> Result<(), String> {
+    use std::iter::once;
+    use std::os::windows::ffi::OsStrExt;
+    use windows::core::PCWSTR;
+    use windows::Win32::Foundation::HWND;
+    use windows::Win32::UI::Shell::ShellExecuteW;
+    use windows::Win32::UI::WindowsAndMessaging::SW_SHOWNORMAL;
+
+    let open_w: Vec<u16> = std::ffi::OsStr::new("open")
+        .encode_wide()
+        .chain(once(0))
+        .collect();
+    let target_w: Vec<u16> = target.encode_wide().chain(once(0)).collect();
+
+    let res = unsafe {
+        ShellExecuteW(
+            HWND(std::ptr::null_mut()),
+            PCWSTR(open_w.as_ptr()),
+            PCWSTR(target_w.as_ptr()),
+            PCWSTR::null(),
+            PCWSTR::null(),
+            SW_SHOWNORMAL,
+        )
+    };
+
+    if (res.0 as isize) > 32 {
+        Ok(())
+    } else {
+        Err(format!(
+            "Failed to open target (ShellExecuteW code {})",
+            res.0 as isize
+        ))
+    }
+}
+
 #[tauri::command]
 pub fn core_open_config_file(state: State<'_, ConfigState>) -> Result<(), String> {
     let path = state.ensure_file()?;
 
     #[cfg(windows)]
     {
-        use std::ffi::OsStr;
-        use std::iter::once;
-        use std::os::windows::ffi::OsStrExt;
-        use windows::core::PCWSTR;
-        use windows::Win32::Foundation::HWND;
-        use windows::Win32::UI::Shell::ShellExecuteW;
-        use windows::Win32::UI::WindowsAndMessaging::SW_SHOWNORMAL;
-
-        let open_w: Vec<u16> = OsStr::new("open").encode_wide().chain(once(0)).collect();
-        let path_w: Vec<u16> = path.as_os_str().encode_wide().chain(once(0)).collect();
-
-        let res = unsafe {
-            ShellExecuteW(
-                HWND(std::ptr::null_mut()),
-                PCWSTR(open_w.as_ptr()),
-                PCWSTR(path_w.as_ptr()),
-                PCWSTR::null(),
-                PCWSTR::null(),
-                SW_SHOWNORMAL,
-            )
-        };
-
-        if (res.0 as isize) > 32 {
-            Ok(())
-        } else {
-            Err(format!(
-                "Failed to open config file (ShellExecuteW code {})",
-                res.0 as isize
-            ))
-        }
+        shell_open_target(path.as_os_str())
     }
 
     #[cfg(not(windows))]
     {
         let _ = path;
         Err("Opening config file is only supported on Windows".to_string())
+    }
+}
+
+#[tauri::command]
+pub fn core_open_url(url: String) -> Result<(), String> {
+    let trimmed = url.trim();
+    if !(trimmed.starts_with("http://") || trimmed.starts_with("https://")) {
+        return Err("Only http:// and https:// URLs are allowed".to_string());
+    }
+
+    #[cfg(windows)]
+    {
+        shell_open_target(std::ffi::OsStr::new(trimmed))
+    }
+
+    #[cfg(not(windows))]
+    {
+        Err("Opening URLs is only supported on Windows".to_string())
     }
 }

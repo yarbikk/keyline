@@ -82,6 +82,7 @@ pub fn run() {
             commands::core_save_config,
             commands::core_reload_config,
             commands::core_open_config_file,
+            commands::core_open_url,
             modules::apps::apps_search,
             modules::apps::apps_get_icon,
             modules::apps::apps_launch,

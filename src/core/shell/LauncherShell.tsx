@@ -42,6 +42,8 @@ const PINNABLE_MODULES = new Set(["apps", "steam", "general-settings"]);
 const HISTORY_MODULES = new Set(["apps", "steam"]);
 const NON_LAUNCH_ACTION_IDS = new Set([
   "toggle-favorite",
+  "favorite-up",
+  "favorite-down",
   "remove-recent",
   "clear-recent",
   "copy-id",
@@ -170,6 +172,12 @@ export function LauncherShell() {
   const [selectedIndex, setSelectedIndex] = useState(0);
   const [actionsOpen, setActionsOpen] = useState(false);
   const [actionIndex, setActionIndex] = useState(0);
+  const [animateOpen, setAnimateOpen] = useState(true);
+  const [pendingConfirm, setPendingConfirm] = useState<{
+    item: ModuleResultItem;
+    action: ModuleAction;
+    message: string;
+  } | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -248,6 +256,13 @@ export function LauncherShell() {
 
     void listen("core:shown", () => {
       if (!active) return;
+      setPendingConfirm(null);
+      setAnimateOpen(false);
+      requestAnimationFrame(() => {
+        if (active) {
+          setAnimateOpen(true);
+        }
+      });
       if (appConfigRef.current.core.resetOnOpen) {
         setView("search");
         setQuery("");
@@ -347,17 +362,46 @@ export function LauncherShell() {
     if (query.trim().length > 0 || favorites.length === 0) {
       return [];
     }
-    const out: ModuleResultItem[] = [];
+    const items: ModuleResultItem[] = [];
     for (const fav of favorites) {
       if (disabledIds.has(fav.moduleId)) {
         continue;
       }
       const base = reconstructStoredItem(fav, liveItemMap);
       if (base) {
-        out.push(withFavoriteAction(base));
+        items.push(withFavoriteAction(base));
       }
     }
-    return out;
+    return items.map((item, idx) => {
+      const reorderActions: ModuleAction[] = [];
+      if (idx > 0) {
+        reorderActions.push({
+          id: "favorite-up",
+          title: "Move Favorite Up",
+          shortcut: "Alt+↑",
+          perform: () => {
+            if (favoritesStore.moveUp(item.id)) {
+              setSelectedIndex((prev) => Math.max(0, prev - 1));
+            }
+          },
+        });
+      }
+      if (idx < items.length - 1) {
+        reorderActions.push({
+          id: "favorite-down",
+          title: "Move Favorite Down",
+          shortcut: "Alt+↓",
+          perform: () => {
+            if (favoritesStore.moveDown(item.id)) {
+              setSelectedIndex((prev) => prev + 1);
+            }
+          },
+        });
+      }
+      return reorderActions.length > 0
+        ? { ...item, actions: [...item.actions, ...reorderActions] }
+        : item;
+    });
   }, [disabledIds, favorites, liveItemMap, query, withFavoriteAction]);
 
   const favoriteIdSet = useMemo(
@@ -478,12 +522,24 @@ export function LauncherShell() {
     setSelectedIndex(0);
     setActionsOpen(false);
     setActionIndex(0);
+    setPendingConfirm(null);
   }, [query, view]);
 
   useEffect(() => {
     setActionsOpen(false);
     setActionIndex(0);
+    setPendingConfirm(null);
   }, [selectedIndex]);
+
+  useEffect(() => {
+    if (!pendingConfirm) {
+      return;
+    }
+    const timer = window.setTimeout(() => {
+      setPendingConfirm(null);
+    }, 4500);
+    return () => window.clearTimeout(timer);
+  }, [pendingConfirm]);
 
   useEffect(() => {
     if (activeListLength === 0) {
@@ -495,12 +551,8 @@ export function LauncherShell() {
     }
   }, [activeListLength, selectedIndex]);
 
-  const executeAction = useCallback(
-    (item: ModuleResultItem, action: ModuleAction | undefined) => {
-      setActionsOpen(false);
-      if (!action) {
-        return;
-      }
+  const runConfirmedAction = useCallback(
+    (item: ModuleResultItem, action: ModuleAction) => {
       if (
         HISTORY_MODULES.has(item.moduleId) &&
         !NON_LAUNCH_ACTION_IDS.has(action.id)
@@ -519,6 +571,32 @@ export function LauncherShell() {
       void action.perform();
     },
     [],
+  );
+
+  const executeAction = useCallback(
+    (item: ModuleResultItem, action: ModuleAction | undefined) => {
+      setActionsOpen(false);
+      if (!action) {
+        return;
+      }
+      if (action.confirmMessage) {
+        const isArmed =
+          pendingConfirm &&
+          pendingConfirm.item.id === item.id &&
+          pendingConfirm.action.id === action.id;
+        if (!isArmed) {
+          setPendingConfirm({
+            item,
+            action,
+            message: action.confirmMessage,
+          });
+          return;
+        }
+      }
+      setPendingConfirm(null);
+      runConfirmedAction(item, action);
+    },
+    [pendingConfirm, runConfirmedAction],
   );
 
   const executeItem = useCallback(
@@ -598,9 +676,36 @@ export function LauncherShell() {
         }
       }
 
+      if (
+        e.altKey &&
+        !e.ctrlKey &&
+        !e.shiftKey &&
+        view === "search" &&
+        query.trim().length === 0 &&
+        selectedSearchItem &&
+        favoriteIdSet.has(selectedSearchItem.id)
+      ) {
+        if (e.key === "ArrowUp") {
+          e.preventDefault();
+          if (favoritesStore.moveUp(selectedSearchItem.id)) {
+            setSelectedIndex((prev) => Math.max(0, prev - 1));
+          }
+          return;
+        }
+        if (e.key === "ArrowDown") {
+          e.preventDefault();
+          if (favoritesStore.moveDown(selectedSearchItem.id)) {
+            setSelectedIndex((prev) => prev + 1);
+          }
+          return;
+        }
+      }
+
       if (e.key === "Escape") {
         e.preventDefault();
-        if (query.length > 0) {
+        if (pendingConfirm) {
+          setPendingConfirm(null);
+        } else if (query.length > 0) {
           setQuery("");
         } else if (view === "modules") {
           switchView("search");
@@ -640,7 +745,9 @@ export function LauncherShell() {
     appConfig.core.modulesShortcut,
     executeAction,
     executePrimaryAction,
+    favoriteIdSet,
     hasMultipleActions,
+    pendingConfirm,
     query.length,
     selectedSearchItem,
     switchView,
@@ -694,12 +801,30 @@ export function LauncherShell() {
         onSettingsIdConsumed={clearRequestedSettings}
         modulesShortcut={appConfig.core.modulesShortcut}
         actionsShortcut={appConfig.core.actionsShortcut}
+        animateIn={animateOpen}
+        pendingConfirm={
+          pendingConfirm
+            ? {
+                message: pendingConfirm.message,
+                onConfirm: () => {
+                  const current = pendingConfirm;
+                  setPendingConfirm(null);
+                  runConfirmedAction(current.item, current.action);
+                },
+                onCancel: () => setPendingConfirm(null),
+              }
+            : null
+        }
       />
     );
   }
 
   return (
-    <div className="relative w-screen h-screen flex flex-col rounded-xl bg-[#141417]/80 border border-white/[0.11] shadow-2xl overflow-hidden">
+    <div
+      className={`relative w-screen h-screen flex flex-col rounded-xl bg-[#141417]/80 border border-white/[0.11] shadow-2xl overflow-hidden ${
+        animateOpen ? "keyline-animate-in" : ""
+      }`}
+    >
       <SearchInput
         ref={inputRef}
         value={query}
@@ -775,6 +900,34 @@ export function LauncherShell() {
             </div>
           </div>
         </>
+      )}
+
+      {pendingConfirm && (
+        <div className="mx-3 mb-2 px-3 py-2 rounded-lg bg-amber-500/15 border border-amber-400/35 flex items-center justify-between gap-3 shrink-0">
+          <span className="text-[12px] font-medium text-amber-200 truncate">
+            {pendingConfirm.message} — Press Enter again to confirm
+          </span>
+          <div className="flex items-center gap-1.5 shrink-0">
+            <button
+              type="button"
+              onClick={() => setPendingConfirm(null)}
+              className="px-2 py-0.5 rounded bg-white/[0.08] hover:bg-white/[0.15] text-[11px] text-white/75"
+            >
+              Esc
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                const current = pendingConfirm;
+                setPendingConfirm(null);
+                runConfirmedAction(current.item, current.action);
+              }}
+              className="px-2 py-0.5 rounded bg-rose-500/35 hover:bg-rose-500/50 border border-rose-400/40 text-[11px] font-medium text-rose-100"
+            >
+              Confirm ↵
+            </button>
+          </div>
+        </div>
       )}
 
       <footer className="h-9 px-4 border-t border-white/[0.08] bg-black/20 flex items-center justify-between text-[11px] text-white/40 shrink-0">

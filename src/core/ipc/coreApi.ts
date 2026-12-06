@@ -163,3 +163,11 @@ export async function reloadUi(): Promise<void> {
   }
   await invoke("core_reload_ui");
 }
+
+export async function openExternalUrl(url: string): Promise<void> {
+  if (!isTauriRuntime()) {
+    window.open(url, "_blank", "noopener,noreferrer");
+    return;
+  }
+  await invoke("core_open_url", { url });
+}

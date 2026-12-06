@@ -48,6 +48,7 @@ interface WinUtilityDef {
   accessory: string;
   keywords: string;
   score: number;
+  confirmMessage?: string;
   icon: ReactNode;
 }
 
@@ -233,6 +234,7 @@ const WIN_UTILITIES: WinUtilityDef[] = [
     accessory: "Power",
     keywords: "restart reboot pc перезагрузка перезагрузить пк",
     score: 680,
+    confirmMessage: "Restart Windows now?",
     icon: <RotateCcw className="w-4 h-4 text-orange-300" strokeWidth={1.75} />,
   },
   {
@@ -243,6 +245,7 @@ const WIN_UTILITIES: WinUtilityDef[] = [
     accessory: "Power",
     keywords: "shutdown poweroff turn off выключение выключить пк",
     score: 670,
+    confirmMessage: "Shut down Windows now?",
     icon: <Power className="w-4 h-4 text-rose-400" strokeWidth={1.75} />,
   },
 
@@ -255,6 +258,7 @@ const WIN_UTILITIES: WinUtilityDef[] = [
     accessory: "Action",
     keywords: "empty recycle bin trash очистить корзину корзина",
     score: 720,
+    confirmMessage: "Permanently empty Recycle Bin?",
     icon: <Trash2 className="w-4 h-4 text-rose-300" strokeWidth={1.75} />,
   },
   {
@@ -378,6 +382,7 @@ export const windowsUtilitiesModule: CastModule = {
             id: "run",
             title: "Run",
             shortcut: "↵",
+            confirmMessage: item.confirmMessage,
             perform: async () => {
               if (isTauriRuntime()) {
                 await invoke("winutils_run_action", { actionId: item.id });

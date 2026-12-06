@@ -6,6 +6,7 @@ export interface ModuleAction {
   id: string;
   title: string;
   shortcut?: string;
+  confirmMessage?: string;
   perform: () => void | Promise<void>;
 }
 
