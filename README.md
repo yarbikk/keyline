@@ -11,6 +11,7 @@ Modular desktop launcher for Windows built with Tauri v2, Rust, React, and TypeS
 - **Appearance (`raycast-layout`)**: Fully customizable launcher UI (colors, strokes, corner radii, opacity, presets, JSON import/export).
 - **General Settings (`general-settings`)**: Runtime configuration for global hotkey, window geometry/placement, autostart, and live disk UI reloading.
 - **Favorites & Recent History**: Pin items (`Ctrl+P`), reorder Favorites (`Alt+↑`/`Alt+↓`), and access recently launched apps/games right in Suggestions.
+- **Interactive Guide & Keyline Info**: Built-in **New to Keyline** interactive guide (`guide`/`гайд`) and **Keyline Info** panel (`info`/`инфо` or footer button) showing version, runtime mode, active modules, and config/UI paths.
 
 ## Structure
 - `src/core/` — Contracts, module registry, IPC layer, launcher shell, stores, and layout/shortcut utilities.

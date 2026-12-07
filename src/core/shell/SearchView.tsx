@@ -1,7 +1,14 @@
 import { useEffect, useRef } from "react";
-import { Boxes, CornerDownLeft, LayoutGrid, SearchX } from "lucide-react";
+import {
+  Boxes,
+  CornerDownLeft,
+  Info,
+  LayoutGrid,
+  SearchX,
+} from "lucide-react";
 import type { ModuleResultItem } from "../contracts/module";
 import { getQueryVariants } from "../utils/keyboardLayout";
+import { matchesInfoQuery } from "./AboutPanel";
 
 export interface SearchVisibleSections {
   favoriteItems: ModuleResultItem[];
@@ -35,14 +42,36 @@ export function getSearchVisibleItems(
     ],
   };
 
+  const openInfoItem: ModuleResultItem = {
+    id: "core:info",
+    moduleId: "core",
+    title: "Keyline Info",
+    subtitle: "Version, runtime mode, modules & repository",
+    accessory: "Info",
+    icon: <Info className="w-4 h-4 text-sky-300" strokeWidth={1.75} />,
+    actions: [
+      {
+        id: "open-info",
+        title: "Open Info",
+        perform: () => {
+          window.dispatchEvent(new CustomEvent("keyline:open-info"));
+        },
+      },
+    ],
+  };
+
   const variants = getQueryVariants(query);
   const showQuickModules =
     trimmed.length === 0 ||
     variants.some((v) => MODULES_KEYWORDS.some((kw) => kw.includes(v)));
+  const showQuickInfo = matchesInfoQuery(query);
 
   const visibleFavorites = trimmed.length === 0 ? favoriteItems : [];
   const resultItems = moduleItems;
-  const quickItems = showQuickModules ? [openModulesItem] : [];
+  const quickItems = [
+    ...(showQuickInfo ? [openInfoItem] : []),
+    ...(showQuickModules ? [openModulesItem] : []),
+  ];
   const allItems = [...visibleFavorites, ...resultItems, ...quickItems];
 
   return {

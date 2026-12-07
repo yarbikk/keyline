@@ -4,6 +4,7 @@ import {
   Boxes,
   Compass,
   CornerDownLeft,
+  Info,
   Palette,
   SearchX,
   SlidersHorizontal,
@@ -20,6 +21,8 @@ import {
   type ModuleEntriesResult,
 } from "../../core/shell/ModulesView";
 import type { LauncherView } from "../../core/shell/SearchInput";
+import { AboutPanel, matchesInfoQuery } from "../../core/shell/AboutPanel";
+import { WelcomeGuide } from "../../core/shell/WelcomeGuide";
 import { getQueryVariants } from "../../core/utils/keyboardLayout";
 import { formatShortcutParts } from "../../core/utils/shortcut";
 import { ThemeCustomizer } from "./ThemeCustomizer";
@@ -42,6 +45,18 @@ const COMMAND_KEYWORDS = [
   "модули",
 ];
 
+const GUIDE_KEYWORDS = [
+  "guide",
+  "help",
+  "welcome",
+  "tutorial",
+  "shortcuts",
+  "гайд",
+  "путеводитель",
+  "справка",
+  "помощь",
+];
+
 export function buildRaycastSearchSections(
   query: string,
   moduleItems: ModuleResultItem[],
@@ -50,6 +65,31 @@ export function buildRaycastSearchSections(
   favoriteItems: ModuleResultItem[] = [],
 ): RaycastSearchSections {
   const trimmed = query.trim().toLowerCase();
+
+  const openGuideAction = () => {
+    window.dispatchEvent(new CustomEvent("keyline:open-guide"));
+  };
+
+  const openInfoAction = () => {
+    window.dispatchEvent(new CustomEvent("keyline:open-info"));
+  };
+
+  const infoCommandItem: ModuleResultItem = {
+    id: "core:info",
+    moduleId: "core",
+    title: "Keyline Info",
+    subtitle: "Version, runtime mode, modules & repository",
+    accessory: "Info",
+    icon: <Info className="w-[18px] h-[18px]" strokeWidth={1.75} />,
+    actions: [
+      {
+        id: "open-info",
+        title: "Open Info",
+        shortcut: "↵",
+        perform: openInfoAction,
+      },
+    ],
+  };
 
   const modulesCommandItem: ModuleResultItem = {
     id: "core:modules",
@@ -73,24 +113,31 @@ export function buildRaycastSearchSections(
     ],
   };
 
+  const guideCommandItem: ModuleResultItem = {
+    id: "raycast:welcome",
+    moduleId: "core",
+    title: "New to Keyline",
+    subtitle: "Interactive guide: shortcuts, modules & search examples",
+    accessory: "Guide",
+    icon: <Compass className="w-[20px] h-[20px]" strokeWidth={1.75} />,
+    actions: [
+      {
+        id: "open-guide",
+        title: "Open Guide",
+        shortcut: "↵",
+        perform: openGuideAction,
+      },
+      {
+        id: "open-modules",
+        title: "Open Modules",
+        perform: onOpenModules,
+      },
+    ],
+  };
+
   if (trimmed.length === 0) {
     const bannerItem: ModuleResultItem | null = showWelcomeBanner
-      ? {
-          id: "raycast:welcome",
-          moduleId: "core",
-          title: "New to Keyline",
-          subtitle: "Manage connected modules or browse shortcuts.",
-          accessory: "Get Started",
-          icon: <Compass className="w-[20px] h-[20px]" strokeWidth={1.75} />,
-          actions: [
-            {
-              id: "open-modules",
-              title: "Open Modules",
-              shortcut: "↵",
-              perform: onOpenModules,
-            },
-          ],
-        }
+      ? guideCommandItem
       : null;
 
     const suggestionItems = moduleItems;
@@ -110,11 +157,19 @@ export function buildRaycastSearchSections(
   }
 
   const variants = getQueryVariants(query);
-  const showCommand = variants.some((v) =>
+  const showModulesCmd = variants.some((v) =>
     COMMAND_KEYWORDS.some((kw) => kw.includes(v)),
   );
+  const showGuideCmd = variants.some((v) =>
+    GUIDE_KEYWORDS.some((kw) => kw.includes(v) || v.includes(kw)),
+  );
+  const showInfoCmd = matchesInfoQuery(query);
   const suggestionItems = moduleItems;
-  const commandItems = showCommand ? [modulesCommandItem] : [];
+  const commandItems = [
+    ...(showInfoCmd ? [infoCommandItem] : []),
+    ...(showGuideCmd ? [guideCommandItem] : []),
+    ...(showModulesCmd ? [modulesCommandItem] : []),
+  ];
 
   return {
     bannerItem: null,
@@ -166,6 +221,7 @@ interface RaycastShellProps {
   onSettingsIdConsumed?: () => void;
   modulesShortcut?: string;
   actionsShortcut?: string;
+  globalHotkey?: string;
   animateIn?: boolean;
   pendingConfirm?: {
     message: string;
@@ -200,11 +256,14 @@ export function RaycastShell({
   onSettingsIdConsumed,
   modulesShortcut = "Ctrl+M",
   actionsShortcut = "Ctrl+K",
+  globalHotkey = "Alt+Space",
   animateIn = false,
   pendingConfirm = null,
 }: RaycastShellProps) {
   const theme = useRaycastTheme();
   const [customizeOpen, setCustomizeOpen] = useState(false);
+  const [guideOpen, setGuideOpen] = useState(false);
+  const [infoOpen, setInfoOpen] = useState(false);
   const rowRefs = useRef<(HTMLButtonElement | null)[]>([]);
   const { bannerItem, favoriteItems, suggestionItems, commandItems, allItems } =
     sections;
@@ -213,19 +272,38 @@ export function RaycastShell({
   useEffect(() => {
     if (view === "modules") {
       setCustomizeOpen(false);
+      setGuideOpen(false);
+      setInfoOpen(false);
     }
   }, [view]);
 
   useEffect(() => {
     const onOpenCustomizer = () => {
+      setGuideOpen(false);
+      setInfoOpen(false);
       setCustomizeOpen(true);
     };
+    const onOpenGuide = () => {
+      setCustomizeOpen(false);
+      setInfoOpen(false);
+      setGuideOpen(true);
+    };
+    const onOpenInfo = () => {
+      setCustomizeOpen(false);
+      setGuideOpen(false);
+      setInfoOpen(true);
+    };
     window.addEventListener("cast:open-raycast-customizer", onOpenCustomizer);
-    return () =>
+    window.addEventListener("keyline:open-guide", onOpenGuide);
+    window.addEventListener("keyline:open-info", onOpenInfo);
+    return () => {
       window.removeEventListener(
         "cast:open-raycast-customizer",
         onOpenCustomizer,
       );
+      window.removeEventListener("keyline:open-guide", onOpenGuide);
+      window.removeEventListener("keyline:open-info", onOpenInfo);
+    };
   }, []);
 
   useEffect(() => {
@@ -233,27 +311,52 @@ export function RaycastShell({
       if ((e.ctrlKey || e.metaKey) && e.key === ",") {
         e.preventDefault();
         e.stopPropagation();
+        setGuideOpen(false);
+        setInfoOpen(false);
         setCustomizeOpen((prev) => !prev);
         return;
       }
 
-      if (customizeOpen && e.key === "Escape") {
+      if (e.key === "Escape") {
+        if (infoOpen) {
+          e.preventDefault();
+          e.stopPropagation();
+          setInfoOpen(false);
+          return;
+        }
+        if (guideOpen) {
+          e.preventDefault();
+          e.stopPropagation();
+          setGuideOpen(false);
+          return;
+        }
+        if (customizeOpen) {
+          e.preventDefault();
+          e.stopPropagation();
+          setCustomizeOpen(false);
+          return;
+        }
+      }
+
+      if (
+        (guideOpen || infoOpen) &&
+        (e.key === "ArrowUp" || e.key === "ArrowDown")
+      ) {
         e.preventDefault();
         e.stopPropagation();
-        setCustomizeOpen(false);
       }
     };
 
     window.addEventListener("keydown", onCaptureKeyDown, { capture: true });
     return () =>
       window.removeEventListener("keydown", onCaptureKeyDown, { capture: true });
-  }, [customizeOpen]);
+  }, [customizeOpen, guideOpen, infoOpen]);
 
   useEffect(() => {
-    if (view === "search" && !customizeOpen) {
+    if (view === "search" && !customizeOpen && !guideOpen && !infoOpen) {
       rowRefs.current[selectedIndex]?.scrollIntoView({ block: "nearest" });
     }
-  }, [selectedIndex, allItems.length, view, customizeOpen]);
+  }, [selectedIndex, allItems.length, view, customizeOpen, guideOpen, infoOpen]);
 
   let flatIndex = 0;
   const dividerColorRgba = hexToRgba(theme.dividerColor, theme.dividerOpacity);
@@ -367,11 +470,12 @@ export function RaycastShell({
     );
   };
 
-  const primaryActionLabel = customizeOpen
-    ? "Done"
-    : view === "modules"
-      ? "Toggle"
-      : selectedSearchItem?.actions[0]?.title ?? "Open";
+  const primaryActionLabel =
+    customizeOpen || guideOpen || infoOpen
+      ? "Done"
+      : view === "modules"
+        ? "Toggle"
+        : selectedSearchItem?.actions[0]?.title ?? "Open";
 
   return (
     <div
@@ -397,11 +501,15 @@ export function RaycastShell({
         className="px-[16px] flex items-center justify-between gap-3 shrink-0"
       >
         <div className="flex items-center gap-[12px] flex-1 min-w-0">
-          {customizeOpen ? (
+          {customizeOpen || guideOpen || infoOpen ? (
             <>
               <button
                 type="button"
-                onClick={() => setCustomizeOpen(false)}
+                onClick={() => {
+                  setCustomizeOpen(false);
+                  setGuideOpen(false);
+                  setInfoOpen(false);
+                }}
                 aria-label="Back"
                 style={{ color: theme.textSecondary }}
                 className="p-1 -ml-1 rounded-[6px] hover:bg-white/[0.07] transition-colors shrink-0"
@@ -415,7 +523,11 @@ export function RaycastShell({
                   fontSize: `${Math.max(14, theme.searchFontSize - 2)}px`,
                 }}
               >
-                Customize Appearance
+                {infoOpen
+                  ? "Keyline Info"
+                  : guideOpen
+                    ? "Keyline Guide"
+                    : "Customize Appearance"}
               </span>
             </>
           ) : (
@@ -458,7 +570,7 @@ export function RaycastShell({
         </div>
 
         <div className="flex items-center gap-1.5 shrink-0">
-          {!customizeOpen && query.length > 0 && (
+          {!customizeOpen && !guideOpen && !infoOpen && query.length > 0 && (
             <button
               type="button"
               onClick={() => onQueryChange("")}
@@ -470,10 +582,14 @@ export function RaycastShell({
             </button>
           )}
 
-          {customizeOpen ? (
+          {customizeOpen || guideOpen || infoOpen ? (
             <button
               type="button"
-              onClick={() => setCustomizeOpen(false)}
+              onClick={() => {
+                setCustomizeOpen(false);
+                setGuideOpen(false);
+                setInfoOpen(false);
+              }}
               style={keycapStyle}
               className="px-2.5 py-1 text-[12px] font-medium hover:opacity-90 transition-opacity"
             >
@@ -507,6 +623,34 @@ export function RaycastShell({
 
       {customizeOpen ? (
         <ThemeCustomizer />
+      ) : infoOpen ? (
+        <AboutPanel
+          totalModules={moduleEntries.totalExternalCount}
+          enabledModules={moduleEntries.enabledExternalCount}
+          onOpenGuide={() => {
+            setInfoOpen(false);
+            setGuideOpen(true);
+          }}
+        />
+      ) : guideOpen ? (
+        <WelcomeGuide
+          globalHotkey={globalHotkey}
+          modulesShortcut={modulesShortcut}
+          actionsShortcut={actionsShortcut}
+          onTryQuery={(q) => {
+            setGuideOpen(false);
+            onQueryChange(q);
+            requestAnimationFrame(() => inputRef.current?.focus());
+          }}
+          onOpenModules={() => {
+            setGuideOpen(false);
+            onOpenModules();
+          }}
+          onOpenAppearance={() => {
+            setGuideOpen(false);
+            setCustomizeOpen(true);
+          }}
+        />
       ) : view === "search" ? (
         trimmed.length > 0 && allItems.length === 0 ? (
           <main className="flex-1 flex flex-col items-center justify-center px-6 text-center">
@@ -701,6 +845,8 @@ export function RaycastShell({
       )}
 
       {!customizeOpen &&
+        !guideOpen &&
+        !infoOpen &&
         actionsOpen &&
         view === "search" &&
         selectedSearchItem && (
@@ -809,17 +955,19 @@ export function RaycastShell({
                 type="button"
                 onClick={() => {
                   setCustomizeOpen(false);
+                  setGuideOpen(false);
+                  setInfoOpen(false);
                   onToggleView();
                 }}
                 title={`Modules (${modulesShortcut})`}
                 aria-label="Toggle modules menu"
                 style={{
                   backgroundColor:
-                    !customizeOpen && view === "modules"
+                    !customizeOpen && !guideOpen && !infoOpen && view === "modules"
                       ? selectedRowBgRgba
                       : undefined,
                   color:
-                    !customizeOpen && view === "modules"
+                    !customizeOpen && !guideOpen && !infoOpen && view === "modules"
                       ? theme.textPrimary
                       : theme.textSecondary,
                 }}
@@ -831,7 +979,11 @@ export function RaycastShell({
 
               <button
                 type="button"
-                onClick={() => setCustomizeOpen((prev) => !prev)}
+                onClick={() => {
+                  setGuideOpen(false);
+                  setInfoOpen(false);
+                  setCustomizeOpen((prev) => !prev);
+                }}
                 title="Customize Appearance (Ctrl+,)"
                 aria-label="Customize appearance"
                 style={{
@@ -846,14 +998,39 @@ export function RaycastShell({
               >
                 <Palette className="w-[14px] h-[14px]" strokeWidth={1.75} />
               </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setCustomizeOpen(false);
+                  setGuideOpen(false);
+                  onCloseActions();
+                  setInfoOpen((prev) => !prev);
+                }}
+                title="Keyline Info"
+                aria-label="Keyline info"
+                style={{
+                  backgroundColor: infoOpen
+                    ? selectedRowBgRgba
+                    : undefined,
+                  color: infoOpen
+                    ? theme.textPrimary
+                    : theme.textSecondary,
+                }}
+                className="w-[26px] h-[26px] rounded-[6px] flex items-center justify-center hover:bg-white/[0.06] transition-colors"
+              >
+                <Info className="w-[14px] h-[14px]" strokeWidth={1.75} />
+              </button>
             </div>
 
             <div className="flex items-center gap-[12px]">
               <button
                 type="button"
                 onClick={() => {
-                  if (customizeOpen) {
+                  if (customizeOpen || guideOpen || infoOpen) {
                     setCustomizeOpen(false);
+                    setGuideOpen(false);
+                    setInfoOpen(false);
                   } else {
                     onPrimaryAction();
                   }
@@ -870,7 +1047,11 @@ export function RaycastShell({
                 </span>
               </button>
 
-              {!customizeOpen && view === "search" && hasMultipleActions && (
+              {!customizeOpen &&
+                !guideOpen &&
+                !infoOpen &&
+                view === "search" &&
+                hasMultipleActions && (
                 <>
                   <span
                     style={{ backgroundColor: dividerColorRgba }}

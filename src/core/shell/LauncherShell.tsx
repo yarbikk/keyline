@@ -8,7 +8,7 @@ import {
 } from "react";
 import { listen } from "@tauri-apps/api/event";
 import { invoke } from "@tauri-apps/api/core";
-import { Gamepad2, Settings2 } from "lucide-react";
+import { Gamepad2, Info, Settings2 } from "lucide-react";
 import type { ModuleAction, ModuleResultItem } from "../contracts/module";
 import {
   DEFAULT_APP_CONFIG,
@@ -32,6 +32,7 @@ import {
   getCachedSteamIcon,
 } from "../../modules/steam";
 import { ModulesView, buildModuleEntries } from "./ModulesView";
+import { AboutPanel } from "./AboutPanel";
 import { SearchInput, type LauncherView } from "./SearchInput";
 import { SearchView, getSearchVisibleItems } from "./SearchView";
 import { favoritesStore, useFavorites } from "./favoritesStore";
@@ -172,6 +173,7 @@ export function LauncherShell() {
   const [selectedIndex, setSelectedIndex] = useState(0);
   const [actionsOpen, setActionsOpen] = useState(false);
   const [actionIndex, setActionIndex] = useState(0);
+  const [infoOpen, setInfoOpen] = useState(false);
   const [animateOpen, setAnimateOpen] = useState(true);
   const [pendingConfirm, setPendingConfirm] = useState<{
     item: ModuleResultItem;
@@ -207,6 +209,7 @@ export function LauncherShell() {
 
   const switchView = useCallback(
     (nextView: LauncherView) => {
+      setInfoOpen(false);
       setView(nextView);
       setQuery("");
       setSelectedIndex(0);
@@ -264,6 +267,7 @@ export function LauncherShell() {
         }
       });
       if (appConfigRef.current.core.resetOnOpen) {
+        setInfoOpen(false);
         setView("search");
         setQuery("");
         setSelectedIndex(0);
@@ -519,6 +523,18 @@ export function LauncherShell() {
   const hasMultipleActions = (selectedSearchItem?.actions.length ?? 0) > 1;
 
   useEffect(() => {
+    if (isRaycastLayout) {
+      return;
+    }
+    const onOpenInfo = () => {
+      setActionsOpen(false);
+      setInfoOpen(true);
+    };
+    window.addEventListener("keyline:open-info", onOpenInfo);
+    return () => window.removeEventListener("keyline:open-info", onOpenInfo);
+  }, [isRaycastLayout]);
+
+  useEffect(() => {
     setSelectedIndex(0);
     setActionsOpen(false);
     setActionIndex(0);
@@ -703,7 +719,9 @@ export function LauncherShell() {
 
       if (e.key === "Escape") {
         e.preventDefault();
-        if (pendingConfirm) {
+        if (infoOpen) {
+          setInfoOpen(false);
+        } else if (pendingConfirm) {
           setPendingConfirm(null);
         } else if (query.length > 0) {
           setQuery("");
@@ -747,6 +765,7 @@ export function LauncherShell() {
     executePrimaryAction,
     favoriteIdSet,
     hasMultipleActions,
+    infoOpen,
     pendingConfirm,
     query.length,
     selectedSearchItem,
@@ -801,6 +820,7 @@ export function LauncherShell() {
         onSettingsIdConsumed={clearRequestedSettings}
         modulesShortcut={appConfig.core.modulesShortcut}
         actionsShortcut={appConfig.core.actionsShortcut}
+        globalHotkey={appConfig.core.hotkey}
         animateIn={animateOpen}
         pendingConfirm={
           pendingConfirm
@@ -828,18 +848,28 @@ export function LauncherShell() {
       <SearchInput
         ref={inputRef}
         value={query}
-        onChange={setQuery}
+        onChange={(val) => {
+          setInfoOpen(false);
+          setQuery(val);
+        }}
         view={view}
         onToggleView={toggleView}
         moduleCount={totalModules}
         placeholder={
-          view === "modules"
-            ? "Filter modules..."
-            : "Search Keyline..."
+          infoOpen
+            ? "Keyline Info (Esc to close)"
+            : view === "modules"
+              ? "Filter modules..."
+              : "Search Keyline..."
         }
       />
 
-      {view === "search" ? (
+      {infoOpen ? (
+        <AboutPanel
+          totalModules={moduleEntries.totalExternalCount}
+          enabledModules={moduleEntries.enabledExternalCount}
+        />
+      ) : view === "search" ? (
         <SearchView
           query={query}
           sections={searchSections}
@@ -931,15 +961,38 @@ export function LauncherShell() {
       )}
 
       <footer className="h-9 px-4 border-t border-white/[0.08] bg-black/20 flex items-center justify-between text-[11px] text-white/40 shrink-0">
-        <button
-          type="button"
-          onClick={toggleView}
-          className="flex items-center gap-1.5 hover:text-white/75 transition-colors"
-        >
-          <span className="inline-block w-1.5 h-1.5 rounded-full bg-emerald-400/75" />
-          Keyline Core · {totalModules}{" "}
-          {totalModules === 1 ? "module" : "modules"}
-        </button>
+        <div className="flex items-center gap-2.5">
+          <button
+            type="button"
+            onClick={() => {
+              setInfoOpen(false);
+              toggleView();
+            }}
+            className="flex items-center gap-1.5 hover:text-white/75 transition-colors"
+          >
+            <span className="inline-block w-1.5 h-1.5 rounded-full bg-emerald-400/75" />
+            Keyline Core · {totalModules}{" "}
+            {totalModules === 1 ? "module" : "modules"}
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              setActionsOpen(false);
+              setInfoOpen((prev) => !prev);
+            }}
+            title="Keyline Info"
+            aria-label="Keyline info"
+            className={`flex items-center gap-1 px-1.5 py-0.5 rounded transition-colors ${
+              infoOpen
+                ? "bg-white/[0.11] text-white/90"
+                : "hover:text-white/75 hover:bg-white/[0.06]"
+            }`}
+          >
+            <Info className="w-3 h-3" strokeWidth={1.75} />
+            <span>Info</span>
+          </button>
+        </div>
 
         <div className="flex items-center gap-3">
           {view === "search" && hasMultipleActions && (
