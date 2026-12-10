@@ -376,3 +376,112 @@ pub fn winutils_kill_process(name: String) -> Result<(), String> {
         Err("Process termination is only supported on Windows".to_string())
     }
 }
+
+#[cfg(windows)]
+fn shell_runas_cmd(trimmed_cmd: &str) -> Result<(), String> {
+    use std::ffi::OsStr;
+    use std::iter::once;
+    use std::os::windows::ffi::OsStrExt;
+    use windows::core::PCWSTR;
+    use windows::Win32::Foundation::HWND;
+    use windows::Win32::UI::Shell::ShellExecuteW;
+    use windows::Win32::UI::WindowsAndMessaging::SW_SHOWNORMAL;
+
+    let verb_w: Vec<u16> = OsStr::new("runas").encode_wide().chain(once(0)).collect();
+    let file_w: Vec<u16> = OsStr::new("cmd.exe").encode_wide().chain(once(0)).collect();
+    let params = format!("/K {trimmed_cmd}");
+    let params_w: Vec<u16> = OsStr::new(&params).encode_wide().chain(once(0)).collect();
+
+    let res = unsafe {
+        ShellExecuteW(
+            HWND(std::ptr::null_mut()),
+            PCWSTR(verb_w.as_ptr()),
+            PCWSTR(file_w.as_ptr()),
+            PCWSTR(params_w.as_ptr()),
+            PCWSTR::null(),
+            SW_SHOWNORMAL,
+        )
+    };
+
+    if (res.0 as isize) > 32 {
+        Ok(())
+    } else {
+        Err(format!(
+            "Failed to elevate command '{}' (ShellExecuteW code {})",
+            trimmed_cmd, res.0 as isize
+        ))
+    }
+}
+
+#[cfg(windows)]
+fn is_unquoted_fs_path_with_spaces(cmd: &str) -> bool {
+    if cmd.starts_with('"') || !cmd.contains(' ') {
+        return false;
+    }
+    let bytes = cmd.as_bytes();
+    let has_drive = bytes.len() >= 3
+        && bytes[0].is_ascii_alphabetic()
+        && bytes[1] == b':'
+        && (bytes[2] == b'\\' || bytes[2] == b'/');
+    has_drive || cmd.starts_with("\\\\") || cmd.starts_with('%')
+}
+
+#[tauri::command]
+pub fn winutils_run_cmd(command: String, mode: String) -> Result<String, String> {
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        use std::process::Command;
+
+        const CREATE_NEW_CONSOLE: u32 = 0x0000_0010;
+        const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+
+        let trimmed = command.trim();
+        if trimmed.is_empty() {
+            return Err("Command cannot be empty".to_string());
+        }
+
+        match mode.as_str() {
+            "terminal" => {
+                Command::new("cmd.exe")
+                    .raw_arg(format!("/K {trimmed}"))
+                    .creation_flags(CREATE_NEW_CONSOLE)
+                    .spawn()
+                    .map_err(|e| format!("Failed to start CMD: {e}"))?;
+                Ok(format!("Started in Command Prompt: {trimmed}"))
+            }
+            "silent" => {
+                Command::new("cmd.exe")
+                    .raw_arg(format!("/C {trimmed}"))
+                    .creation_flags(CREATE_NO_WINDOW)
+                    .spawn()
+                    .map_err(|e| format!("Failed to run command silently: {e}"))?;
+                Ok(format!("Executed silently: {trimmed}"))
+            }
+            "admin" => {
+                shell_runas_cmd(trimmed)?;
+                Ok(format!("Started as Administrator: {trimmed}"))
+            }
+            "shell" => {
+                let arg = if is_unquoted_fs_path_with_spaces(trimmed) {
+                    format!("\"{trimmed}\"")
+                } else {
+                    trimmed.to_string()
+                };
+                Command::new("cmd.exe")
+                    .raw_arg(format!("/C start \"\" {arg}"))
+                    .creation_flags(CREATE_NO_WINDOW)
+                    .spawn()
+                    .map_err(|e| format!("Failed to open via Windows shell: {e}"))?;
+                Ok(format!("Launched: {trimmed}"))
+            }
+            _ => Err(format!("Unknown CMD execution mode: {mode}")),
+        }
+    }
+
+    #[cfg(not(windows))]
+    {
+        let _ = (command, mode);
+        Err("Windows CMD execution is only supported on Windows".to_string())
+    }
+}

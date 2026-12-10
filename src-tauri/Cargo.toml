@@ -1,6 +1,6 @@
 [package]
 name = "keyline"
-version = "0.3.0"
+version = "0.4.0"
 description = "Modular desktop launcher for Windows"
 authors = ["Keyline"]
 edition = "2021"

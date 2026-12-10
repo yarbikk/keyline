@@ -33,6 +33,11 @@ const CATEGORIES: CategoryToggle[] = [
     title: "Process Killer",
     examples: "kill chrome · kill steam · убить код · процесс",
   },
+  {
+    key: "cmdRunner",
+    title: "Windows CMD / Run Fallback",
+    examples: "> ipconfig /all · ping 1.1.1.1 · dxdiag · %APPDATA%",
+  },
 ];
 
 export function WindowsUtilitiesSettingsPanel() {

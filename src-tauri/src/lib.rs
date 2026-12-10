@@ -97,6 +97,7 @@ pub fn run() {
             modules::windows_utils::winutils_get_local_ip,
             modules::windows_utils::winutils_list_processes,
             modules::windows_utils::winutils_kill_process,
+            modules::windows_utils::winutils_run_cmd,
         ])
         .build(tauri::generate_context!())
         .expect("Failed to build Keyline core application");

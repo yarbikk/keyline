@@ -17,17 +17,19 @@ import {
   Settings,
   ShieldAlert,
   Skull,
+  Terminal,
   Trash2,
   Volume2,
   Wrench,
 } from "lucide-react";
 import type { ReactNode } from "react";
-import type { CastModule, ModuleResultItem } from "../../core/contracts/module";
+import type { CastModule, ModuleAction, ModuleResultItem } from "../../core/contracts/module";
 import { hideLauncherWindow, isTauriRuntime } from "../../core/ipc/coreApi";
 import {
   getQueryVariants,
   matchesAnyVariant,
 } from "../../core/utils/keyboardLayout";
+import { analyzeCmdQuery, type CmdExecutionMode } from "./cmdRunner";
 import { WindowsUtilitiesSettingsPanel } from "./WindowsUtilitiesSettings";
 import {
   windowsUtilitiesSettingsStore,
@@ -458,6 +460,95 @@ export const windowsUtilitiesModule: CastModule = {
             ],
           });
         }
+      }
+    }
+
+    // 4. Windows CMD / Run execution (explicit "> cmd", known commands, or fallback)
+    if (cfg.cmdRunner) {
+      const cmdMatch = analyzeCmdQuery(trimmed);
+      if (cmdMatch) {
+        const confirmMessage = cmdMatch.dangerous
+          ? `Run potentially destructive command "${cmdMatch.command}"?`
+          : undefined;
+
+        const runCmd = async (mode: CmdExecutionMode) => {
+          if (isTauriRuntime()) {
+            await invoke("winutils_run_cmd", {
+              command: cmdMatch.command,
+              mode,
+            });
+          }
+          await hideLauncherWindow();
+        };
+
+        const actions: ModuleAction[] =
+          cmdMatch.defaultMode === "shell"
+            ? [
+                {
+                  id: "cmd-shell",
+                  title: "Run Windows Command / Path",
+                  shortcut: "↵",
+                  confirmMessage,
+                  perform: () => runCmd("shell"),
+                },
+                {
+                  id: "cmd-terminal",
+                  title: "Run in CMD (keep open)",
+                  confirmMessage,
+                  perform: () => runCmd("terminal"),
+                },
+                {
+                  id: "cmd-silent",
+                  title: "Run Silently (background)",
+                  confirmMessage,
+                  perform: () => runCmd("silent"),
+                },
+              ]
+            : [
+                {
+                  id: "cmd-terminal",
+                  title: "Run in Command Prompt",
+                  shortcut: "↵",
+                  confirmMessage,
+                  perform: () => runCmd("terminal"),
+                },
+                {
+                  id: "cmd-silent",
+                  title: "Run Silently (background)",
+                  confirmMessage,
+                  perform: () => runCmd("silent"),
+                },
+              ];
+
+        actions.push(
+          {
+            id: "cmd-admin",
+            title: "Run as Administrator (UAC)",
+            confirmMessage,
+            perform: () => runCmd("admin"),
+          },
+          {
+            id: "cmd-copy",
+            title: "Copy Command",
+            perform: async () => {
+              await navigator.clipboard?.writeText(cmdMatch.command);
+            },
+          },
+        );
+
+        results.push({
+          id: "winutils:cmd",
+          moduleId: "windows-utilities",
+          title: cmdMatch.command,
+          subtitle:
+            cmdMatch.defaultMode === "shell"
+              ? "Run Windows command or open path directly"
+              : "Execute in Command Prompt (keeps window open)",
+          accessory: cmdMatch.defaultMode === "shell" ? "Windows Run" : "CMD",
+          score: cmdMatch.score,
+          icon: <Terminal className="w-4 h-4 text-emerald-300" strokeWidth={1.75} />,
+          actions,
+        });
       }
     }
 

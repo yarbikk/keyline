@@ -5,7 +5,7 @@ Modular desktop launcher for Windows built with Tauri v2, Rust, React, and TypeS
 ## Features
 - **Applications (`apps`)**: Start Menu, Desktop, UWP/Store apps with real Windows icon extraction and cross-language search (EN/RU keyboard layout + phonetic transliteration).
 - **Steam Games (`steam`)**: Auto-discovers installed Steam libraries and games with icons and library/store/folder actions.
-- **Windows Utilities (`windows-utilities`)**: System tools (`taskmgr`, `devmgmt`, `services`, `regedit`, env vars), power/session controls with confirmation, Recycle Bin, Flush DNS, Local IP, quick folders, and process killer (`kill <name>`).
+- **Windows Utilities (`windows-utilities`)**: System tools (`taskmgr`, `devmgmt`, `services`, `regedit`, env vars), power/session controls with confirmation, Recycle Bin, Flush DNS, Local IP, quick folders, process killer (`kill <name>`), and smart Windows CMD / Run command execution (`> cmd`, known CLI/GUI commands, paths, and automatic fallback with UAC/silent modes).
 - **Web Search & Quicklinks (`web-search`)**: Open URLs directly without prefixes (`github.com`, `https://...`, `localhost:3000`), search prefixes (`g`, `yt`, `gh`, `tr`, `wiki`, `ddg`, `ya`), and custom Quicklinks.
 - **Utilities (`utilities`)**: Calculator & percentages, unit/radix converter, colors, time/Unix timestamps, UUID/password/Lorem generators, Base64/URL/case/layout transforms, and quick background timers.
 - **Appearance (`raycast-layout`)**: Fully customizable launcher UI (colors, strokes, corner radii, opacity, presets, JSON import/export).

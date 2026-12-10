@@ -5,6 +5,7 @@ export interface WindowsUtilitiesSettings {
   powerActions: boolean;
   quickFolders: boolean;
   processKiller: boolean;
+  cmdRunner: boolean;
 }
 
 export const DEFAULT_WINDOWS_UTILITIES_SETTINGS: WindowsUtilitiesSettings = {
@@ -12,6 +13,7 @@ export const DEFAULT_WINDOWS_UTILITIES_SETTINGS: WindowsUtilitiesSettings = {
   powerActions: true,
   quickFolders: true,
   processKiller: true,
+  cmdRunner: true,
 };
 
 const STORAGE_KEY = "keyline:windows-utilities-settings";
@@ -43,6 +45,10 @@ function loadSettings(): WindowsUtilitiesSettings {
         typeof parsed.processKiller === "boolean"
           ? parsed.processKiller
           : DEFAULT_WINDOWS_UTILITIES_SETTINGS.processKiller,
+      cmdRunner:
+        typeof parsed.cmdRunner === "boolean"
+          ? parsed.cmdRunner
+          : DEFAULT_WINDOWS_UTILITIES_SETTINGS.cmdRunner,
     };
   } catch {
     return { ...DEFAULT_WINDOWS_UTILITIES_SETTINGS };
